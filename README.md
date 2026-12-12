@@ -2,6 +2,31 @@
 
 A real RAG voice agent for **MarbleBee**, a wholesale marble, granite, and quartz supplier. Callers ask questions; an AI answers using only what's actually published on `marblebee.com`, cites the sources it used, and gracefully escalates to a human ticket when it isn't confident enough.
 
+## Overview
+
+The agent answers inbound phone calls for a wholesale and direct-to-consumer natural stone business, so routine product and policy questions no longer need a person on the line.
+
+**What it handles on a call**
+
+- **General questions and support**, answered in a natural spoken exchange with follow-ups.
+- **Product information** (materials, availability, details) taken from the business's own published content rather than generic model knowledge.
+- **Escalation**: when confidence in an answer is low, the call is handed off and a ticket is logged with the caller's question and the retrieved context, so staff don't start from scratch.
+
+**How it fits together**
+
+- **Telephony (Twilio)** receives the call on a regular phone number and handles speech capture and playback.
+- **Reasoning (OpenAI)** rewrites the caller's question, checks whether cached context already answers it, and generates a grounded answer with sources and a confidence score.
+- **Knowledge retrieval (RAG)** runs hybrid vector and keyword search over a pre-built index of the site. Updating the site updates the answers on the next index run, with no retraining.
+- **Workflow automation (n8n)** orchestrates the call flow, escalation, staff notifications and post-call cleanup.
+- **State and records (Supabase and Redis)**: Supabase stores the index and query log, and Redis holds per-call conversation state.
+
+**Why it matters**
+
+- Calls get answered outside office hours.
+- Staff stop repeating the same product and FAQ answers.
+- Every call is logged with its retrievals and outcome, so quality can be measured and improved over time.
+- Each layer is replaceable. The voice provider or the ticketing destination can be swapped by changing the relevant n8n nodes.
+
 ## Workflows
 
 ### 01 — Indexing (Crawl → Chunk → Embed → Store)
