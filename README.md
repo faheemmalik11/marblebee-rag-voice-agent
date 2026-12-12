@@ -1,4 +1,4 @@
-# MarbleBee RAG — Production-grade voice agent with retrieval-augmented generation
+# MarbleBee RAG - Production-grade voice agent with retrieval-augmented generation
 
 A real RAG voice agent for **MarbleBee**, a wholesale marble, granite, and quartz supplier. Callers ask questions; an AI answers using only what's actually published on `marblebee.com`, cites the sources it used, and gracefully escalates to a human ticket when it isn't confident enough.
 
@@ -29,10 +29,10 @@ The agent answers inbound phone calls for a wholesale and direct-to-consumer nat
 
 ## Workflows
 
-### 01 — Indexing (Crawl → Chunk → Embed → Store)
+### 01 - Indexing (Crawl → Chunk → Embed → Store)
 ![Indexing workflow](assets/01_indexing_workflow.png)
 
-### 02 — Call Handler (Voice → Retrieval → Answer)
+### 02 - Call Handler (Voice → Retrieval → Answer)
 ![Call handler workflow](assets/02_call_handler_workflow.png)
 
 > This system is intentionally *not* a demo. It's designed to scale to a real catalog and get measurably better over time.
@@ -87,10 +87,10 @@ Path B (full RAG):
    Query Rewrite (gpt-4o-mini) → 2-3 search variants
         │
         ▼
-   OpenAI embeds (text-embedding-3-small, 1536-d) — one batched call
+   OpenAI embeds (text-embedding-3-small, 1536-d) - one batched call
         │
         ▼
-   Supabase hybrid search (vector + BM25 via RRF) — one RPC per variant, parallel
+   Supabase hybrid search (vector + BM25 via RRF) - one RPC per variant, parallel
         │
         ▼
    Fuse + diversify (≤ 2 chunks per source URL) → top 5 chunks
@@ -99,7 +99,7 @@ Path B (full RAG):
    Build context (≤ 4500 chars total, ≤ 900 chars per chunk)
         │
         ▼
-   Generate Answer (gpt-4o-mini) — JSON with intent + confidence + sources
+   Generate Answer (gpt-4o-mini) - JSON with intent + confidence + sources
         │
         ▼
    Parse + enforce confidence floor → write answer:{CallSid} to Redis
@@ -138,37 +138,37 @@ That's it. The first call goes through the full RAG pipeline.
 
 ### Loading `.env` into n8n
 
-The workflows reference Supabase, the n8n base URL, and a few other settings via `$env.VARNAME`. Copy `.env.example` → `.env`, fill in your values, and then make sure the n8n **process** can see them — n8n does not read the `.env` file on its own. Pick whichever of these matches how you run n8n:
+The workflows reference Supabase, the n8n base URL, and a few other settings via `$env.VARNAME`. Copy `.env.example` → `.env`, fill in your values, and then make sure the n8n **process** can see them - n8n does not read the `.env` file on its own. Pick whichever of these matches how you run n8n:
 
-- **docker-compose** — point the n8n service at the file:
+- **docker-compose** - point the n8n service at the file:
   ```yaml
   services:
     n8n:
       image: n8nio/n8n
       env_file: .env
   ```
-- **systemd** — add the file to your unit:
+- **systemd** - add the file to your unit:
   ```ini
   [Service]
   EnvironmentFile=/path/to/marblebee-rag-voice-agent/.env
   ```
-- **plain shell / dev** — source it before starting n8n:
+- **plain shell / dev** - source it before starting n8n:
   ```bash
   set -a; source .env; set +a
   n8n start
   ```
-- **n8n.cloud** — there's no filesystem to read from; paste each variable into **Settings → Variables** in the UI.
+- **n8n.cloud** - there's no filesystem to read from; paste each variable into **Settings → Variables** in the UI.
 
-After loading, restart n8n. You can sanity-check from any Code node with `return [{ json: { sb: $env.SUPABASE_URL } }];` — if it comes back empty, the env vars didn't reach the process.
+After loading, restart n8n. You can sanity-check from any Code node with `return [{ json: { sb: $env.SUPABASE_URL } }];` - if it comes back empty, the env vars didn't reach the process.
 
 ### Webhooks exposed by workflow 02
 
 | URL | Purpose |
 |---|---|
-| `POST /webhook/incoming-call` | Twilio's first hop — greet or forward |
-| `POST /webhook/process-speech` | Speech transcript handler — runs intent classification + ack + RAG in background |
-| `POST /webhook/answer-ready` | Internal — Twilio polls this until the answer is ready, with a "Still checking..." voice loop |
-| `POST /webhook/call-status` | Twilio call-status callback — wipes Redis cache on hangup |
+| `POST /webhook/incoming-call` | Twilio's first hop - greet or forward |
+| `POST /webhook/process-speech` | Speech transcript handler - runs intent classification + ack + RAG in background |
+| `POST /webhook/answer-ready` | Internal - Twilio polls this until the answer is ready, with a "Still checking..." voice loop |
+| `POST /webhook/call-status` | Twilio call-status callback - wipes Redis cache on hangup |
 
 ---
 
@@ -181,7 +181,7 @@ After loading, restart n8n. You can sanity-check from any Code node with `return
 | Embeddings | OpenAI `text-embedding-3-small` | $0.02 / 1M tokens, MTEB 62.3, 1536-d |
 | Vector DB | Supabase pgvector + Postgres FTS | Hybrid search native, free tier sufficient, SQL-familiar |
 | Per-call cache + chat memory | Redis (Upstash free tier or self-hosted) | Sub-ms reads/writes for `answer:{sid}`, `context:{sid}`, and chat-history keys |
-| LLM | OpenAI `gpt-4o-mini` for rewrite, context-check, and generation | $0.15/1M in, $0.60/1M out — ~$0.0004–$0.0008 per call |
+| LLM | OpenAI `gpt-4o-mini` for rewrite, context-check, and generation | $0.15/1M in, $0.60/1M out - ~$0.0004–$0.0008 per call |
 | Tickets | Google Sheets + Gmail | Zero-maintenance, owners already have access |
 
 Total per-call LLM cost: **~$0.0004**.
@@ -234,7 +234,7 @@ The AI part of this system is dramatically cheaper than the voice part.
 | Follow-up answer latency (context-reuse hit) | ≤ 3 s | Path A short-circuits retrieval |
 | Escalation rate | 25–40% | depends on catalog completeness |
 
-The caller never hears dead air thanks to the async ack + poll pattern: a "Let me look that up..." prompt plays within a few seconds of the caller finishing speaking — n8n itself returns the ack TwiML in under 500ms, but Twilio's speech-recognition endpointing typically adds 2–4s before the workflow even runs, so caller-perceived ack latency is 3–5s. The poll loop then says "Still checking..." every ~5 seconds while RAG is running.
+The caller never hears dead air thanks to the async ack + poll pattern: a "Let me look that up..." prompt plays within a few seconds of the caller finishing speaking - n8n itself returns the ack TwiML in under 500ms, but Twilio's speech-recognition endpointing typically adds 2–4s before the workflow even runs, so caller-perceived ack latency is 3–5s. The poll loop then says "Still checking..." every ~5 seconds while RAG is running.
 
 ---
 

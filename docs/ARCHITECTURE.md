@@ -1,8 +1,8 @@
-# MarbleBee RAG — Architecture
+# MarbleBee RAG - Architecture
 
 ## Goal
 
-A production-grade Retrieval Augmented Generation system that lets an AI voice agent answer caller questions about MarbleBee's products, pricing, delivery, and policies — strictly using content from `marblebee.com` as the knowledge source — and gracefully escalates to a human ticket when it isn't confident enough to answer.
+A production-grade Retrieval Augmented Generation system that lets an AI voice agent answer caller questions about MarbleBee's products, pricing, delivery, and policies - strictly using content from `marblebee.com` as the knowledge source - and gracefully escalates to a human ticket when it isn't confident enough to answer.
 
 The system is designed for a real B2B operation, not a demo. It assumes the website grows over time, the catalog evolves, multiple operators may handle escalations, and answer quality must be measurable and improvable.
 
@@ -18,7 +18,7 @@ The system is designed for a real B2B operation, not a demo. It assumes the webs
        │ inbound call                                                          │
        ▼                                                                       │ daily crawl
 ┌──────────────────────────────────────────┐                          ┌────────▼────────┐
-│ Workflow 02 — Call Handler               │                          │ Workflow 01     │
+│ Workflow 02 - Call Handler               │                          │ Workflow 01     │
 │                                          │                          │ Indexing        │
 │  /webhook/incoming-call → greeting       │                          │                 │
 │  /webhook/process-speech                 │                          │  fetch sitemap  │
@@ -55,8 +55,8 @@ The system is designed for a real B2B operation, not a demo. It assumes the webs
 
 Two distinct workflows run on different schedules and have independent failure domains:
 
-- **Workflow 01** (offline, scheduled or manual) — keeps the Supabase index fresh.
-- **Workflow 02** (online, per-call) — handles every voice interaction asynchronously: ack first, run RAG in the background, poll a Redis-backed cache for the answer.
+- **Workflow 01** (offline, scheduled or manual) - keeps the Supabase index fresh.
+- **Workflow 02** (online, per-call) - handles every voice interaction asynchronously: ack first, run RAG in the background, poll a Redis-backed cache for the answer.
 
 Supabase is the long-lived source of truth (chunks + query log). Redis is the short-lived per-call coordination layer (chat memory + answer/context cache, all keyed by Twilio's `CallSid`, with TTLs and explicit cleanup on hangup).
 
@@ -86,7 +86,7 @@ Supabase is the long-lived source of truth (chunks + query log). Redis is the sh
 | Cost | $0.02 / 1M tokens | $0.13 / 1M tokens | $0.10 / 1M tokens |
 | Storage size | 6 KB / vector | 12 KB / vector | 6 KB / vector |
 
-**Picked `text-embedding-3-small`** — the price-performance sweet spot. Same dimensionality as ada-002 but better quality and 5× cheaper. Reserve `text-embedding-3-large` for measured retrieval-quality issues.
+**Picked `text-embedding-3-small`** - the price-performance sweet spot. Same dimensionality as ada-002 but better quality and 5× cheaper. Reserve `text-embedding-3-large` for measured retrieval-quality issues.
 
 ### Chat model: `gpt-4o-mini`
 
@@ -122,14 +122,14 @@ After retrieving the top 8 chunks, we cap at 2 chunks per source URL. Without th
 
 ### Confidence enforcement
 
-The model returns `confidence: 0.0-1.0` and the parser enforces a hard floor (default 0.9). This is **independent** of the model's `intent` field — even if the model says `intent: "answered"` with 80% confidence, the parser overrides to `escalate`. This guards against the well-known LLM tendency to be overconfident on unfamiliar topics.
+The model returns `confidence: 0.0-1.0` and the parser enforces a hard floor (default 0.9). This is **independent** of the model's `intent` field - even if the model says `intent: "answered"` with 80% confidence, the parser overrides to `escalate`. This guards against the well-known LLM tendency to be overconfident on unfamiliar topics.
 
 ### Async ack + poll loop (no dead air)
 
-Twilio TwiML is fundamentally sequential — you can't "play music while processing the same webhook." The call handler decouples the two with a Redis-mediated ack/poll pattern:
+Twilio TwiML is fundamentally sequential - you can't "play music while processing the same webhook." The call handler decouples the two with a Redis-mediated ack/poll pattern:
 
 1. The speech webhook returns an ack TwiML (`<Say>Let me look that up...</Say><Pause length="3"/><Redirect>/webhook/answer-ready?sid=...</Redirect>`) in <500ms.
-2. n8n keeps executing the workflow downstream of the `Respond to Webhook` node — RAG runs in parallel with Twilio playing the ack.
+2. n8n keeps executing the workflow downstream of the `Respond to Webhook` node - RAG runs in parallel with Twilio playing the ack.
 3. RAG eventually writes `answer:{CallSid}` to Redis with a 90s TTL.
 4. Twilio's `<Redirect>` hits `/webhook/answer-ready`. That webhook reads `answer:{CallSid}` from Redis:
     - **Found** → speak it, `<Gather>` for follow-up, then DELETE the key (so the next turn doesn't read stale data).
@@ -139,7 +139,7 @@ This guarantees the caller never hears silence. The longest gap between voice pl
 
 ### Context reuse for follow-ups (Path A fast path)
 
-Most multi-turn calls are *"Do you have X?" → "What's the price?" → "How heavy is it?"* — same product, follow-up questions. A naive design would re-run the full retrieval pipeline (~1–2s of Supabase work) for each follow-up. We avoid that by caching the retrieved chunks per call:
+Most multi-turn calls are *"Do you have X?" → "What's the price?" → "How heavy is it?"* - same product, follow-up questions. A naive design would re-run the full retrieval pipeline (~1–2s of Supabase work) for each follow-up. We avoid that by caching the retrieved chunks per call:
 
 1. After every successful full-RAG turn, `Save Context to Redis` writes `context:{CallSid}` (TTL 600s) with the formatted context block + source URLs.
 2. On the next turn, `Load Prior Context` reads it. If present, `Try Answer From Context` (a small gpt-4o-mini call, ~700ms) decides whether the new question can be answered from those prior chunks.
@@ -161,7 +161,7 @@ Matched goodbye phrases:
 - "have a good/nice/great day/night/evening/one"
 - bare "no", "nope", "nah", "okay", "ok", "sure", "thanks", "thank you"
 
-When matched, return a single goodbye TwiML + `<Hangup/>`. Saves an LLM call, an embedding call, and a hybrid search round-trip — all completely wasted work for a goodbye. Also avoids the awkward UX of a bot trying to retrieve products in response to "no thanks."
+When matched, return a single goodbye TwiML + `<Hangup/>`. Saves an LLM call, an embedding call, and a hybrid search round-trip - all completely wasted work for a goodbye. Also avoids the awkward UX of a bot trying to retrieve products in response to "no thanks."
 
 ### Query logging for evaluation
 
@@ -184,10 +184,10 @@ A single speech turn touches two webhooks: `/webhook/process-speech` (the speech
 ### Foreground (what Twilio sees)
 
 1. **Speech webhook** receives the transcript (Twilio's STT already done).
-2. **Classify Intent** — short Code node detects goodbye phrases (*"no thanks"*, *"goodbye"*, *"that's all"*, etc.). If matched → goodbye TwiML + `<Hangup/>` immediately, no RAG.
-3. **Empty Transcript?** — if the caller said nothing, return a single goodbye + `<Hangup/>` (no retry loop).
-4. **Build Ack TwiML** — `<Say>Let me look that up for you, one moment.</Say><Pause length="3"/><Redirect>/webhook/answer-ready?sid={CallSid}&attempt=1</Redirect>`.
-5. **Respond TwiML (Ack)** — sent back to Twilio in <500ms. The caller hears the ack while we run RAG in the background. n8n keeps executing downstream nodes after this respond fires.
+2. **Classify Intent** - short Code node detects goodbye phrases (*"no thanks"*, *"goodbye"*, *"that's all"*, etc.). If matched → goodbye TwiML + `<Hangup/>` immediately, no RAG.
+3. **Empty Transcript?** - if the caller said nothing, return a single goodbye + `<Hangup/>` (no retry loop).
+4. **Build Ack TwiML** - `<Say>Let me look that up for you, one moment.</Say><Pause length="3"/><Redirect>/webhook/answer-ready?sid={CallSid}&attempt=1</Redirect>`.
+5. **Respond TwiML (Ack)** - sent back to Twilio in <500ms. The caller hears the ack while we run RAG in the background. n8n keeps executing downstream nodes after this respond fires.
 6. **Twilio polls** `/webhook/answer-ready` per the redirect:
     - **Answer ready in Redis** → speak it + `<Gather>` for a follow-up + DELETE `answer:{CallSid}`.
     - **Not ready yet** → `<Pause length="3"/><Say>Still checking, just a moment.</Say><Redirect>...&attempt=N+1</Redirect>` (~5s per cycle).
@@ -195,25 +195,25 @@ A single speech turn touches two webhooks: `/webhook/process-speech` (the speech
 
 ### Background (RAG pipeline, running while Twilio plays the ack)
 
-7. **Get Memory Messages** + **Format History** — load chat memory from Redis (`chat-history:{CallSid}`), format prior turns + cited sources for the prompt.
+7. **Get Memory Messages** + **Format History** - load chat memory from Redis (`chat-history:{CallSid}`), format prior turns + cited sources for the prompt.
 8. **Load Prior Context** (Redis GET `context:{CallSid}`):
     - **Found** → run **Try Answer From Context** (gpt-4o-mini, small prompt, ~700ms): "given these prior chunks and the new question, can you answer? Return `intent: answered` with the response, or `intent: need_retrieval`."
         - **Confident answer** → write to `answer:{CallSid}`, save chat memory, log to Supabase. Skip the rest of RAG. **Total background time: ~1.5–3s.**
         - **need_retrieval or low confidence** → fall through to step 9.
     - **Not found** → step 9.
-9. **Query Rewrite** (gpt-4o-mini, ~200ms) — turn *"yeah uh do you have any of that black sparkly stone for countertops"* into 2–3 self-contained variants like `["Black Galaxy granite countertop", "black sparkly granite slab"]`. The literal transcript is appended as a fallback variant.
+9. **Query Rewrite** (gpt-4o-mini, ~200ms) - turn *"yeah uh do you have any of that black sparkly stone for countertops"* into 2–3 self-contained variants like `["Black Galaxy granite countertop", "black sparkly granite slab"]`. The literal transcript is appended as a fallback variant.
 10. **Embed** all variants in one batched call to `text-embedding-3-small` (~300–500ms, 2.5s timeout).
-11. **Hybrid Search** — `hybrid_match_marblebee(query_text, query_embedding, match_count=5)` RPC fired in parallel for each variant (n8n `batchSize=10`, 2.5s timeout).
-12. **Fuse Retrievals** — Reciprocal Rank Fusion across variants. Optional anchor-boost: if any variant token-overlaps with a previously cited URL, multiply that source's score by 2× and (if needed) pin its chunks via a direct PostgREST GET.
-13. **Diversify Retrievals** — cap at 2 chunks per `source_url`.
-14. **Build Context** — format kept chunks with source numbers + URLs, capped at 4500 chars total (≤ 900 chars per chunk). Also fans out a parallel branch to **Save Context to Redis** (`context:{CallSid}` = `{contextBlock, sourceUrls, chunksUsed}`, TTL 600s) so the next turn can use Path A.
-15. **Generate Answer** (gpt-4o-mini, ~1.5–4s) — strict prompt with worked examples, anti-hallucination rules ("never carry over prices/dimensions from prior conversation"), and a 4-step decision rubric. Outputs JSON with `intent`, `confidence`, `spoken_response`, `sources`, `reasoning`.
-16. **Parse RAG Response** — lenient JSON parsing (3 fallback strategies), enforce confidence ≥ 0.85, downgrade to `escalate` if below.
-17. **Finalized Answer** (Code passthrough) — both Path A (`Parse Context Answer`) and Path B (`Parse RAG Response`) feed into this single node so all downstream consumers read from one place.
-18. **Save Memory Messages** — append `{user, ai}` pair to Redis chat memory for the next turn's prompt.
-19. **Save Answer to Redis** — `SETEX answer:{CallSid} 90 = {intent, spokenResponse, sources, callSid}`. The next poll from `/webhook/answer-ready` finds it and serves it.
-20. **Log Query → Supabase** — fire-and-forget write of the full retrieval + outcome for evaluation.
-21. **Can AI Answer?** — if `intent == "escalate"`, fan out to Google Sheet ticket row + email notification.
+11. **Hybrid Search** - `hybrid_match_marblebee(query_text, query_embedding, match_count=5)` RPC fired in parallel for each variant (n8n `batchSize=10`, 2.5s timeout).
+12. **Fuse Retrievals** - Reciprocal Rank Fusion across variants. Optional anchor-boost: if any variant token-overlaps with a previously cited URL, multiply that source's score by 2× and (if needed) pin its chunks via a direct PostgREST GET.
+13. **Diversify Retrievals** - cap at 2 chunks per `source_url`.
+14. **Build Context** - format kept chunks with source numbers + URLs, capped at 4500 chars total (≤ 900 chars per chunk). Also fans out a parallel branch to **Save Context to Redis** (`context:{CallSid}` = `{contextBlock, sourceUrls, chunksUsed}`, TTL 600s) so the next turn can use Path A.
+15. **Generate Answer** (gpt-4o-mini, ~1.5–4s) - strict prompt with worked examples, anti-hallucination rules ("never carry over prices/dimensions from prior conversation"), and a 4-step decision rubric. Outputs JSON with `intent`, `confidence`, `spoken_response`, `sources`, `reasoning`.
+16. **Parse RAG Response** - lenient JSON parsing (3 fallback strategies), enforce confidence ≥ 0.85, downgrade to `escalate` if below.
+17. **Finalized Answer** (Code passthrough) - both Path A (`Parse Context Answer`) and Path B (`Parse RAG Response`) feed into this single node so all downstream consumers read from one place.
+18. **Save Memory Messages** - append `{user, ai}` pair to Redis chat memory for the next turn's prompt.
+19. **Save Answer to Redis** - `SETEX answer:{CallSid} 90 = {intent, spokenResponse, sources, callSid}`. The next poll from `/webhook/answer-ready` finds it and serves it.
+20. **Log Query → Supabase** - fire-and-forget write of the full retrieval + outcome for evaluation.
+21. **Can AI Answer?** - if `intent == "escalate"`, fan out to Google Sheet ticket row + email notification.
 
 ### Cleanup
 
@@ -223,9 +223,9 @@ A single speech turn touches two webhooks: `/webhook/process-speech` (the speech
 
 | Path | Background work | Caller-perceived first-answer time |
 |---|---|---|
-| **Path A — context reuse** (same product follow-up) | ~1.5–3s | ~3–5s (ack ~2s + first poll ~2–4s after Twilio's STT) |
-| **Path B — full RAG** | ~5–8s | ~7–11s (caller hears ack + one or two "Still checking..." cycles) |
-| **Path B — slow tail (gpt-4o-mini cold)** | ~10–14s | up to ~16s before the 6-attempt cap kicks in |
+| **Path A - context reuse** (same product follow-up) | ~1.5–3s | ~3–5s (ack ~2s + first poll ~2–4s after Twilio's STT) |
+| **Path B - full RAG** | ~5–8s | ~7–11s (caller hears ack + one or two "Still checking..." cycles) |
+| **Path B - slow tail (gpt-4o-mini cold)** | ~10–14s | up to ~16s before the 6-attempt cap kicks in |
 
 The 6-poll cap × ~5s each = ~24s ceiling. Beyond that the caller hears a graceful escalation TwiML instead of dead air.
 
@@ -250,7 +250,7 @@ Every step that can fail externally is wrapped in `continueOnFail` with a define
 | Voice response | Twilio call dropped | Background RAG completes anyway. Call-status webhook clears Redis state. |
 | /webhook/answer-ready not registered | n8n config issue | Twilio receives 404 on the redirect → drops the call with error 11200. **Always re-save + re-activate the workflow after importing.** |
 
-The principle is: **a single component failure should never cause the caller to hear silence**. The async ack pattern means the caller hears voice within a few seconds of finishing speaking — n8n's ack response itself is under 500ms, with Twilio's speech-recognition endpointing dominating the 3–5s caller-perceived window — regardless of whether the background RAG ever completes. At worst they get a 24-second polite "still checking" loop ending in a graceful escalation message, never silence or a Twilio error tone.
+The principle is: **a single component failure should never cause the caller to hear silence**. The async ack pattern means the caller hears voice within a few seconds of finishing speaking - n8n's ack response itself is under 500ms, with Twilio's speech-recognition endpointing dominating the 3–5s caller-perceived window - regardless of whether the background RAG ever completes. At worst they get a 24-second polite "still checking" loop ending in a graceful escalation message, never silence or a Twilio error tone.
 
 ---
 
@@ -259,7 +259,7 @@ The principle is: **a single component failure should never cause the caller to 
 For a small site (~50 pages) and ~500 calls/month:
 
 **Indexing (daily, idempotent):**
-- Re-index of changed pages only — typically ≤ 5 pages/day after the initial run
+- Re-index of changed pages only - typically ≤ 5 pages/day after the initial run
 - Embedding cost: ~$0.0001 / page → ~$0.005 / day → **~$0.15 / month**
 
 **Per call:**
@@ -297,7 +297,7 @@ For comparison, the previous "RAG-flavored" workflow:
 | Aspect | Previous workflow | This workflow |
 |---|---|---|
 | Knowledge source | Hardcoded in system prompt | Live Supabase index from `marblebee.com` |
-| Retrieval | None — full page dumped to LLM | Vector + BM25 hybrid, top-K with diversification |
+| Retrieval | None - full page dumped to LLM | Vector + BM25 hybrid, top-K with diversification |
 | Scalability | Caps at single page (~12k chars) | Tens of thousands of chunks, sub-second retrieval |
 | Citation | Impossible | Every answer carries source URLs |
 | Evaluation | Impossible | Every query logged with retrievals + outcome |

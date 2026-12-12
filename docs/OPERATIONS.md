@@ -1,4 +1,4 @@
-# OPERATIONS.md — Runbook
+# OPERATIONS.md - Runbook
 
 Day-to-day operations of the MarbleBee RAG system: setup, monitoring, common tasks, and incident response.
 
@@ -29,8 +29,8 @@ Day-to-day operations of the MarbleBee RAG system: setup, monitoring, common tas
 
 In Supabase: **Settings → API**
 
-- **Project URL** — looks like `https://xxxxxxxxxxxx.supabase.co`
-- **service_role key** — under "Project API keys" (NOT the anon key)
+- **Project URL** - looks like `https://xxxxxxxxxxxx.supabase.co`
+- **service_role key** - under "Project API keys" (NOT the anon key)
 
 Treat the `service_role` key like a database root password. Do not check it into git.
 
@@ -64,7 +64,7 @@ You can also leave them as-is, import, and edit the **RAG Config** / **Supabase 
 3. For each workflow, attach the credentials to:
    - All HTTP Request nodes that call OpenAI (Authentication = Predefined Credential Type → OpenAI API)
    - The Embeddings (OpenAI) sub-node in workflow 01
-   - The Vector Store Insert (Supabase) node — needs `Supabase API` credential
+   - The Vector Store Insert (Supabase) node - needs `Supabase API` credential
    - Google Sheets node
    - Gmail node
 
@@ -80,7 +80,7 @@ You can also leave them as-is, import, and edit the **RAG Config** / **Supabase 
    - Subscribe to events: `completed`, `busy`, `no-answer`, `failed`, `canceled`
 4. Save
 
-The call-status webhook is what wipes Redis state when the caller hangs up. Without it, `chat-history:{CallSid}`, `answer:{CallSid}`, and `context:{CallSid}` will sit in Redis until their TTLs (1800s / 90s / 600s respectively) expire. Not catastrophic — just wasteful.
+The call-status webhook is what wipes Redis state when the caller hangs up. Without it, `chat-history:{CallSid}`, `answer:{CallSid}`, and `context:{CallSid}` will sit in Redis until their TTLs (1800s / 90s / 600s respectively) expire. Not catastrophic - just wasteful.
 
 ### 1.7a Internal webhooks (do NOT configure in Twilio)
 
@@ -149,7 +149,7 @@ Aim for ≥ 30 labeled rows/week. This becomes the gold set for evaluation (see 
 
 The schedule trigger fires daily at 03:00 New York time. Verify by checking n8n's **Executions** tab filtered to workflow 01.
 
-If recent runs are missing, n8n may have been down — re-run manually.
+If recent runs are missing, n8n may have been down - re-run manually.
 
 ---
 
@@ -257,12 +257,12 @@ Test changes by tracing through the workflow with a custom transcript before act
 
 ### 4.1 "Calls not connecting"
 
-1. Twilio Console → **Monitor → Logs → Calls** — does the call appear?
+1. Twilio Console → **Monitor → Logs → Calls** - does the call appear?
    - **No** → carrier-side issue, contact Twilio support
    - **Yes, status = `failed`** → check error code in the row
    - **Yes, status = `completed`** → call reached Twilio; n8n is the issue
 
-2. If n8n: open https://<your-n8n-host> — does the UI load?
+2. If n8n: open https://<your-n8n-host> - does the UI load?
 3. n8n → **Workflows** → is workflow 02 marked **Active**?
 4. Make a test curl:
    ```bash
@@ -295,7 +295,7 @@ This is the worst failure mode. Triage:
 
 1. Find the row in `marblebee_query_log`
 2. Note the `retrieved_urls` and `ai_confidence`
-3. Re-read those URLs manually — does the answer come from there?
+3. Re-read those URLs manually - does the answer come from there?
    - **Yes, but the page itself is wrong** → fix marblebee.com first, then re-index
    - **No, the model invented it** → tighten the system prompt with an explicit "do not infer beyond the chunks" rule, and consider adding a citation-overlap check (compare answer entities to entities in the retrieved chunks)
 
@@ -322,7 +322,7 @@ Fix:
 1. Open workflow 02 in n8n editor.
 2. Click **Save** in the top right.
 3. Toggle the **Active** switch off, then back on.
-4. Test in the browser: `https://<your-n8n>/webhook/answer-ready` — should return *"This webhook is not registered for GET requests"* or similar 405. If it returns a 404, the webhook isn't live.
+4. Test in the browser: `https://<your-n8n>/webhook/answer-ready` - should return *"This webhook is not registered for GET requests"* or similar 405. If it returns a 404, the webhook isn't live.
 5. Make a fresh test call.
 
 ### 4.6 "Caller hears the previous turn's answer, then a different one"
@@ -352,8 +352,8 @@ While Redis is down, the workflow degrades gracefully (single-turn answers via f
 Both nodes have `continueOnFail: true`, so failures don't crash the call. To find them:
 
 n8n → **Executions** filter:
-- Workflow: `MarbleBee RAG — 02 Call Handler`
-- Status: `Success` (yes — escalations show as success even if Email failed)
+- Workflow: `MarbleBee RAG - 02 Call Handler`
+- Status: `Success` (yes - escalations show as success even if Email failed)
 
 Click any escalation execution → look for red on the Email or Sheets node. The error message tells you what's wrong (usually OAuth re-auth needed or quota).
 
@@ -368,7 +368,7 @@ Sources of spend:
 | OpenAI (embed + chat) | https://platform.openai.com/usage | $0.0004 per turn (full RAG) / $0.0002 per turn (context-reuse hit) + $0.005 per indexing run |
 | Twilio voice | console.twilio.com → Usage | $0.085/min inbound, $0.04/min Polly TTS |
 | Supabase | supabase.com → Project → Reports | Free tier covers ~ 500 MB DB + 2 GB egress |
-| Redis | Upstash free tier or self-host | Free tier covers 10k commands/day — far more than the per-call traffic |
+| Redis | Upstash free tier or self-host | Free tier covers 10k commands/day - far more than the per-call traffic |
 | n8n | self-hosted = compute cost | negligible at this scale |
 
 Set OpenAI usage limits at the API key level: Settings → Billing → Usage limits. Recommended:
@@ -383,9 +383,9 @@ Even if cost runs away due to a misconfiguration, you cap exposure.
 
 ### 6.1 What's recoverable
 
-- **Supabase** — Pro plan includes daily backups for 7 days. Free tier does NOT. **For production, upgrade Supabase to Pro ($25/month) or take manual exports.**
-- **n8n workflows** — exported as JSON files in this folder. Re-import to recover.
-- **Sheets / Email logs** — historical record of escalations.
+- **Supabase** - Pro plan includes daily backups for 7 days. Free tier does NOT. **For production, upgrade Supabase to Pro ($25/month) or take manual exports.**
+- **n8n workflows** - exported as JSON files in this folder. Re-import to recover.
+- **Sheets / Email logs** - historical record of escalations.
 
 ### 6.2 Manual export of the vector index
 

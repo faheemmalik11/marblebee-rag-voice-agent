@@ -1,4 +1,4 @@
-# EVALUATION.md — Measuring & improving retrieval quality
+# EVALUATION.md - Measuring & improving retrieval quality
 
 A RAG system without measurement is a black box. This document describes how to know whether retrieval is actually working, how to compare changes objectively, and how to spot regressions early.
 
@@ -97,7 +97,7 @@ Aim for a gold set of **150–300 questions** by month two. Larger sets give mor
 
 ---
 
-## Metric 1 — Retrieval recall@K
+## Metric 1 - Retrieval recall@K
 
 Runs the gold set through the retrieval pipeline only (no LLM generation) and measures: for each question, did the expected URL appear in the top-K retrieved chunks?
 
@@ -133,7 +133,7 @@ For a real evaluation you embed each question via OpenAI and call `hybrid_match_
 
 ---
 
-## Metric 2 — Generation accuracy (human-labeled)
+## Metric 2 - Generation accuracy (human-labeled)
 
 For each gold-set question, run the full pipeline and have a human grade the spoken response:
 
@@ -166,7 +166,7 @@ A `wrong` rate above 5% means hallucination is happening. Tighten the system pro
 
 ---
 
-## Metric 3 — End-to-end escalation rate
+## Metric 3 - End-to-end escalation rate
 
 ```sql
 select
@@ -191,7 +191,7 @@ This is what the business cares about: how often does the AI handle a call vs pu
 
 ## How to compare two retrieval configurations (A/B testing)
 
-When you want to test whether — for example — bumping `topK` from 8 to 12 helps, do **not** just deploy the change and watch metrics. Things drift; correlation isn't causation. Instead:
+When you want to test whether - for example - bumping `topK` from 8 to 12 helps, do **not** just deploy the change and watch metrics. Things drift; correlation isn't causation. Instead:
 
 ### Quick A/B (manual, 1 hour)
 
@@ -257,7 +257,7 @@ The `ai_response` will reference details that don't appear at any of the `retrie
 
 ### "Multi-turn conversations fall apart"
 
-Look for `caller_followup` patterns where one question references a previous turn. Currently every turn is independent — chat history is fed into the rewriter and the final-answer prompt, but retrieval itself does not use prior turns.
+Look for `caller_followup` patterns where one question references a previous turn. Currently every turn is independent - chat history is fed into the rewriter and the final-answer prompt, but retrieval itself does not use prior turns.
 
 ### "Retrieval scores are all low (<0.4) on legitimate queries"
 
@@ -309,7 +309,7 @@ A change that improves accuracy by 2% but doubles cost-per-resolved-call is usua
 
 ---
 
-## TL;DR — the loop
+## TL;DR - the loop
 
 ```
                 ┌────────────────┐

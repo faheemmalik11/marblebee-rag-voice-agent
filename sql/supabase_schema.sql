@@ -1,18 +1,18 @@
 -- =============================================================================
--- MarbleBee RAG — Supabase / pgvector schema
+-- MarbleBee RAG - Supabase / pgvector schema
 -- =============================================================================
 -- Run this in your Supabase project's SQL editor (Database → SQL Editor).
 -- Provides: vector storage, idempotent re-indexing, hybrid (vector + BM25) search,
 -- per-source metadata filters, query logging, and quality-evaluation tables.
 --
 -- Section 0 wipes any prior MarbleBee objects, so this whole file is safe to
--- re-run from scratch — but it WILL delete data. Comment out section 0 if you
+-- re-run from scratch - but it WILL delete data. Comment out section 0 if you
 -- want CREATE-IF-NOT-EXISTS semantics.
 --
 -- Compatibility: Postgres 15+, pgvector ≥ 0.5.0
 -- =============================================================================
 
--- 0. Reset — drop existing MarbleBee objects in dependency order. ------------
+-- 0. Reset - drop existing MarbleBee objects in dependency order. ------------
 -- Order matters: views/functions that reference tables come first, then the
 -- trigger function, then the tables themselves. IF EXISTS makes a clean DB safe.
 drop view     if exists marblebee_index_health;
@@ -64,7 +64,7 @@ create index if not exists marblebee_sources_status_idx
 -- One row per chunk. Re-indexing replaces all chunks for a source via the
 -- delete_marblebee_chunks_by_source() helper (avoids orphans).
 --
--- IMPORTANT — schema design decisions:
+-- IMPORTANT - schema design decisions:
 -- The n8n LangChain Vector Store node only writes (content, metadata, embedding).
 -- Anything else needs to be auto-derived server-side, otherwise inserts fail with
 -- "null value in column X violates not-null constraint". We solve this with:
@@ -249,7 +249,7 @@ end;
 $$;
 
 -- 8. Query log (every retrieval call gets logged) -----------------------------
--- Required for evaluation — without this you cannot improve retrieval quality.
+-- Required for evaluation - without this you cannot improve retrieval quality.
 create table if not exists marblebee_query_log (
   id                 bigserial primary key,
   call_sid           text,
@@ -295,7 +295,7 @@ create or replace view marblebee_index_health as
        from marblebee_query_log
        where created_at > now() - interval '24 hours')                      as escalation_rate_24h_pct;
 
--- 10. Row-level security stubs (optional — uncomment for multi-tenant) -------
+-- 10. Row-level security stubs (optional - uncomment for multi-tenant) -------
 -- alter table marblebee_documents enable row level security;
 -- alter table marblebee_sources   enable row level security;
 -- alter table marblebee_query_log enable row level security;
